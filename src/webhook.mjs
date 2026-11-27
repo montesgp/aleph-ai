@@ -15,19 +15,31 @@ function validEnvelope(value) {
     && value.entry.every(entry => entry !== null && typeof entry === 'object' && !Array.isArray(entry)
       && typeof entry.id === 'string' && entry.id.length > 0
       && ((Array.isArray(entry.messaging) && entry.messaging.length > 0)
-        || (Array.isArray(entry.changes) && entry.changes.length > 0)));
+        || (Array.isArray(entry.changes) && entry.changes.length > 0))
+      && (!('messaging' in entry) || (Array.isArray(entry.messaging) && entry.messaging.every(event => event !== null && typeof event === 'object' && !Array.isArray(event))))
+      && (!('changes' in entry) || (Array.isArray(entry.changes) && entry.changes.every(event => event !== null && typeof event === 'object' && !Array.isArray(event)))));
 }
 
 export function createWebhookServer({ verifyToken, appSecret, onEvent } = {}) {
   if (!validSecret(verifyToken) || !validSecret(appSecret) || typeof onEvent !== 'function') throw new TypeError('Invalid webhook configuration');
 
   return createServer(async (request, response) => {
-    const url = new URL(request.url, 'http://localhost');
+    let url;
+    try {
+      url = new URL(request.url, 'http://localhost');
+    } catch {
+      reply(response, 400, 'Bad Request');
+      return;
+    }
     if (url.pathname !== '/webhooks/instagram') {
       reply(response, 404, 'Not Found');
       return;
     }
     if (request.method === 'GET') {
+      if (['hub.mode', 'hub.verify_token', 'hub.challenge'].some(key => url.searchParams.getAll(key).length !== 1)) {
+        reply(response, 403, 'Forbidden');
+        return;
+      }
       const query = Object.fromEntries(url.searchParams);
       const challenge = verifyChallenge(query, verifyToken);
       reply(response, challenge === null ? 403 : 200, challenge === null ? 'Forbidden' : challenge);
@@ -38,15 +50,29 @@ export function createWebhookServer({ verifyToken, appSecret, onEvent } = {}) {
       return;
     }
 
+    const length = request.headers['content-length'];
+    if (length !== undefined && (!/^(0|[1-9][0-9]*)$/.test(length) || !Number.isSafeInteger(Number(length)))) {
+      reply(response, 400, 'Bad Request');
+      return;
+    }
+    if (length !== undefined && Number(length) > MAX_BODY) {
+      reply(response, 413, 'Payload Too Large');
+      return;
+    }
     const chunks = [];
     let size = 0;
-    for await (const chunk of request) {
-      size += chunk.length;
-      if (size > MAX_BODY) {
-        reply(response, 413, 'Payload Too Large');
-        return;
+    try {
+      for await (const chunk of request) {
+        size += chunk.length;
+        if (size > MAX_BODY) {
+          reply(response, 413, 'Payload Too Large');
+          return;
+        }
+        chunks.push(chunk);
       }
-      chunks.push(chunk);
+    } catch {
+      if (!response.destroyed) reply(response, 400, 'Bad Request');
+      return;
     }
     const raw = Buffer.concat(chunks);
     if (!verifySignature(raw, request.headers['x-hub-signature-256'], appSecret)) {
