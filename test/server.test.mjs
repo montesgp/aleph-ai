@@ -34,6 +34,10 @@ test('local simulation editor renders and emits only simulated outbound messages
   assert.equal(home.status, 200);
   assert.match(home.body, /SIMULACIÓN/);
   assert.match(home.body, /no se envía nada a Instagram/i);
+  assert.match(home.body, /Estado de integraciones/);
+  assert.match(home.body, /Meta: no conectada/);
+  assert.match(home.body, /Webhook: no activo/);
+  assert.match(home.body, /IA: no requerida para palabras clave exactas/);
   for (const name of ['videoId', 'keyword', 'resource', 'kind', 'id', 'text']) assert.match(home.body, new RegExp(`name="${name}"`));
   const config = await request('/configure', { videoId: 'v1', keyword: 'Security', resource: 'https://example.org/guia' });
   assert.equal(config.status, 200);
