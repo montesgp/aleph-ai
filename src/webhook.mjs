@@ -70,22 +70,39 @@ export function createWebhookServer({ verifyToken, appSecret, onEvent } = {}) {
       reply(response, 413, 'Payload Too Large');
       return;
     }
-    const chunks = [];
-    let size = 0;
-    try {
-      for await (const chunk of request) {
+    // Do not return from an async request iterator on overflow: it destroys
+    // the socket before the 413 response can finish reaching the client.
+    const raw = await new Promise(resolve => {
+      const chunks = [];
+      let size = 0;
+      let settled = false;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        request.off('data', onData);
+        request.off('end', onEnd);
+        request.off('error', onError);
+        request.off('aborted', onError);
+        resolve(value);
+      };
+      const onError = () => {
+        if (!response.destroyed && !response.headersSent) reply(response, 400, 'Bad Request');
+        finish(null);
+      };
+      const onEnd = () => finish(Buffer.concat(chunks));
+      const onData = chunk => {
         size += chunk.length;
-        if (size > MAX_BODY) {
-          reply(response, 413, 'Payload Too Large');
-          return;
-        }
-        chunks.push(chunk);
-      }
-    } catch {
-      if (!response.destroyed) reply(response, 400, 'Bad Request');
-      return;
-    }
-    const raw = Buffer.concat(chunks);
+        if (size <= MAX_BODY) return void chunks.push(chunk);
+        request.pause();
+        reply(response, 413, 'Payload Too Large');
+        response.once('finish', () => { finish(null); request.destroy(); });
+      };
+      request.on('data', onData);
+      request.once('end', onEnd);
+      request.once('error', onError);
+      request.once('aborted', onError);
+    });
+    if (raw === null) return;
     if (!verifySignature(raw, request.headers['x-hub-signature-256'], appSecret)) {
       reply(response, 403, 'Forbidden');
       return;

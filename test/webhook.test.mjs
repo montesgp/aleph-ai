@@ -94,6 +94,17 @@ test('oversized signed POST is rejected before JSON parsing and callback', async
   assert.equal(result.status, 413); assert.equal(result.body, 'Payload Too Large'); assert.equal(calls, 0);
 });
 
+test('oversized chunked POST without Content-Length returns 413 before callback', async t => {
+  let calls = 0;
+  const { server, send } = await fixture(() => { calls++; });
+  t.after(() => close(server));
+  const body = Buffer.alloc(1024 * 1024 + 1, 32);
+  const result = await send(path, 'POST', body, { 'Transfer-Encoding': 'chunked' });
+  assert.equal(result.status, 413);
+  assert.equal(result.body, 'Payload Too Large');
+  assert.equal(calls, 0);
+});
+
 test('signed invalid JSON and invalid envelope shape return 400 without callback', async t => {
   let calls = 0;
   const { server, send } = await fixture(() => { calls++; });
