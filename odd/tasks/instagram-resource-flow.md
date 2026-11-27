@@ -1,5 +1,5 @@
 # Instagram resource flow MVP
-Branch: feature/instagram-resource-flow | Delivery: ask-on-risk | Forecast: ~350-500 authored lines (subject to actual diff).
+Branch: feature/instagram-resource-flow | Delivery: auto-chain, feature-branch-chain (user selected); forecast ~350-500 authored lines.
 Runner: Node.js 22 built-in test runner (`npm test`); local HTTP smoke checks; live Meta delivery requires future credentials/permissions.
 
 ## Specs
@@ -10,8 +10,8 @@ S4. "Son mensajes alrededor de 2000 por semana no son tantos" Assumption: Postgr
 
 ## Tasks
 T1 [S2-S3] delegated worker: implement deterministic flow, adapter port, and focused RED/GREEN tests | done | commit: 62bdeaa; 4/4 tests and independent verifier S2-S3 pass
-T2 [S1-S3] inline: expose local simulation and campaign editor with bounded access; functional HTTP checks | in_progress | commit: —
-T3 [S3-S4] inline: document setup, limitations and Railway/Meta integration path; run suite and structural checks | pending | commit: —
+T2 [S1-S3] delegated worker + inline fix: expose local simulation and campaign editor with bounded access; functional HTTP checks | done | commit: 2d5e8ce; HTTP 5/5, suite 9/9, verifier S1-S3 pass
+T3 [S3-S4] inline: document setup, limitations and Railway/Meta integration path; run suite and structural checks | done | commit: final documentation/startup slice (exact ID in L9); npm test 9/9, CLI HTTP 200, browser loaded
 
 ## Log
 L1 (2026-11-27) User original request verbatim:
@@ -20,3 +20,6 @@ L2 (2026-11-27) User: La cuenta que deseo conectar ahora es creador puedo autori
 L3 (2026-11-27) User: Si podes leer esos archivos. De hecho tambien podrias leer social-studio "C:\repositories\personal\social-studio" en ese proyecto ya tenemos conectado Apify, Instagram, TikTok, YouTube y demas redes y ademas tenemos conectado modelos de AI. Yo por Claude tengo 100 dolares de creditos en API que tambien podriamos probar en un futuro que tengo disponible y calculo que alcanzaria. Son mensajes alrededor de 2000 por semana no son tantos
 L4 Evidence: Social Studio Instagram Graph adapter publishes media, Apify adapter scrapes posts, Claude adapter completes prompts; none is evidence of working comment/DM messaging. No credentials inspected. Initial scope is simulated only, with separate later live connector verification.
 L5 T1 RED module missing (exit 1), GREEN 4/4 node:test (exit 0), verifier S2-S3 pass. Commit 62bdeaa. Risk: item 4 (in-flight concurrency). Native assessment on untracked root returned unassessable; independent verifier used.
+L6 T2 RED missing module and rejected DM mismatch (exit 1), GREEN HTTP 5/5 and suite 9/9 (exit 0). Independent verifier found mismatched DM video; fixed and rechecked S1-S3 pass. Commit 2d5e8ce. Risk: item 2 (local HTTP admin boundary); native assess medium, reviewDue false.
+L7 User selected feature-branch-chain for oversized future PR delivery; no push, PR or deployment authorized. Slices: 62bdeaa (flow), 2d5e8ce (local console), final documentation/startup slice. Native assessment of first root commit was unavailable because no base commit existed; no review approval claimed.
+L8 T3 documentation and startup: `npm test` exit 0 (9/9); `git diff --check` exit 0; `npm start` initially exited 0 without listening due Windows drive-alias URL mismatch (RED), moved CLI startup to src/start.mjs, then curl HTTP 200 and browser loaded. Browser initially reported missing favicon, now inline data favicon; visual screenshot and real Meta delivery not verified. Scratch created by independent verifier outside repository remains for parent disposition.
