@@ -141,6 +141,18 @@ test('signed null nested events are rejected before callback', async t => {
   assert.equal(calls, 0);
 });
 
+test('signed empty nested messaging and changes events return 400 without callback', async t => {
+  let calls = 0;
+  const { server, send } = await fixture(() => { calls++; });
+  t.after(() => close(server));
+  for (const field of ['messaging', 'changes']) {
+    const body = JSON.stringify({ object: 'instagram', entry: [{ id: 'account', [field]: [{}] }] });
+    const result = await send(path, 'POST', body, { 'X-Hub-Signature-256': signature(body) });
+    assert.equal(result.status, 400); assert.equal(result.body, 'Bad Request');
+  }
+  assert.equal(calls, 0);
+});
+
 test('oversized declared content length returns 413 before body arrives', async () => {
   await isolatedRequest(`POST ${path} HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1048577\r\nConnection: close\r\n\r\n`, 413, 'Payload Too Large');
 });

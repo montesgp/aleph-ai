@@ -9,6 +9,17 @@ function reply(response, status, body, type = 'text/plain; charset=utf-8') {
   response.end(body);
 }
 
+function validMessagingEvent(event) {
+  return event !== null && typeof event === 'object' && !Array.isArray(event)
+    && event.sender !== null && typeof event.sender === 'object'
+    && typeof event.sender.id === 'string' && event.sender.id.length > 0;
+}
+
+function validChangeEvent(event) {
+  return event !== null && typeof event === 'object' && !Array.isArray(event)
+    && typeof event.field === 'string' && event.field.length > 0;
+}
+
 function validEnvelope(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     && value.object === 'instagram' && Array.isArray(value.entry) && value.entry.length > 0
@@ -16,8 +27,8 @@ function validEnvelope(value) {
       && typeof entry.id === 'string' && entry.id.length > 0
       && ((Array.isArray(entry.messaging) && entry.messaging.length > 0)
         || (Array.isArray(entry.changes) && entry.changes.length > 0))
-      && (!('messaging' in entry) || (Array.isArray(entry.messaging) && entry.messaging.every(event => event !== null && typeof event === 'object' && !Array.isArray(event))))
-      && (!('changes' in entry) || (Array.isArray(entry.changes) && entry.changes.every(event => event !== null && typeof event === 'object' && !Array.isArray(event)))));
+      && (!('messaging' in entry) || (Array.isArray(entry.messaging) && entry.messaging.every(validMessagingEvent)))
+      && (!('changes' in entry) || (Array.isArray(entry.changes) && entry.changes.every(validChangeEvent))));
 }
 
 export function createWebhookServer({ verifyToken, appSecret, onEvent } = {}) {
