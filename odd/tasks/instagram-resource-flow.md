@@ -9,8 +9,8 @@ S3. "De momento asumi que tenes los accesos para comenzar el desarrollo y mas ad
 S4. "Son mensajes alrededor de 2000 por semana no son tantos" Assumption: PostgreSQL is sufficient for eventual durable ingestion; Redis and LLM are not necessary for deterministic matching in this initial slice.
 
 ## Tasks
-T1 [S2-S3] delegated worker: implement deterministic flow, adapter port, and focused RED/GREEN tests | in_progress | commit: —
-T2 [S1-S3] inline: expose local simulation and campaign editor with bounded access; functional HTTP checks | pending | commit: —
+T1 [S2-S3] delegated worker: implement deterministic flow, adapter port, and focused RED/GREEN tests | done | commit: 62bdeaa; 4/4 tests and independent verifier S2-S3 pass
+T2 [S1-S3] inline: expose local simulation and campaign editor with bounded access; functional HTTP checks | in_progress | commit: —
 T3 [S3-S4] inline: document setup, limitations and Railway/Meta integration path; run suite and structural checks | pending | commit: —
 
 ## Log
@@ -19,3 +19,4 @@ Debemos empezar a construir mi enjambre de agentes de ai para resolver determina
 L2 (2026-11-27) User: La cuenta que deseo conectar ahora es creador puedo autorizar y proveerte todos los acceso que necesites. De momento asumi que tenes los accesos para comenzar el desarrollo y mas adelante via la interface vamos integrando conectores, providers o lo que necesitemos. Vamos simulando todo lo que no tenemos pero dejando preparado para ejecutarlo realmente
 L3 (2026-11-27) User: Si podes leer esos archivos. De hecho tambien podrias leer social-studio "C:\repositories\personal\social-studio" en ese proyecto ya tenemos conectado Apify, Instagram, TikTok, YouTube y demas redes y ademas tenemos conectado modelos de AI. Yo por Claude tengo 100 dolares de creditos en API que tambien podriamos probar en un futuro que tengo disponible y calculo que alcanzaria. Son mensajes alrededor de 2000 por semana no son tantos
 L4 Evidence: Social Studio Instagram Graph adapter publishes media, Apify adapter scrapes posts, Claude adapter completes prompts; none is evidence of working comment/DM messaging. No credentials inspected. Initial scope is simulated only, with separate later live connector verification.
+L5 T1 RED module missing (exit 1), GREEN 4/4 node:test (exit 0), verifier S2-S3 pass. Commit 62bdeaa. Risk: item 4 (in-flight concurrency). Native assessment on untracked root returned unassessable; independent verifier used.
