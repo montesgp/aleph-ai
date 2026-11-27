@@ -11,7 +11,7 @@ S4. "Son mensajes alrededor de 2000 por semana no son tantos" Assumption: Postgr
 ## Tasks
 T1 [S2-S3] delegated worker: implement deterministic flow, adapter port, and focused RED/GREEN tests | done | commit: 62bdeaa; 4/4 tests and independent verifier S2-S3 pass
 T2 [S1-S3] delegated worker + inline fix: expose local simulation and campaign editor with bounded access; functional HTTP checks | done | commit: 2d5e8ce; HTTP 5/5, suite 9/9, verifier S1-S3 pass
-T3 [S3-S4] inline: document setup, limitations and Railway/Meta integration path; run suite and structural checks | done | commit: final documentation/startup slice (exact ID in L9); npm test 9/9, CLI HTTP 200, browser loaded
+T3 [S3-S4] inline: document setup, limitations and Railway/Meta integration path; run suite and structural checks | done | commit: 579ea90; npm test 9/9, CLI HTTP 200, browser loaded; verifier S3-S4 pass
 
 ## Log
 L1 (2026-11-27) User original request verbatim:
@@ -23,3 +23,4 @@ L5 T1 RED module missing (exit 1), GREEN 4/4 node:test (exit 0), verifier S2-S3 
 L6 T2 RED missing module and rejected DM mismatch (exit 1), GREEN HTTP 5/5 and suite 9/9 (exit 0). Independent verifier found mismatched DM video; fixed and rechecked S1-S3 pass. Commit 2d5e8ce. Risk: item 2 (local HTTP admin boundary); native assess medium, reviewDue false.
 L7 User selected feature-branch-chain for oversized future PR delivery; no push, PR or deployment authorized. Slices: 62bdeaa (flow), 2d5e8ce (local console), final documentation/startup slice. Native assessment of first root commit was unavailable because no base commit existed; no review approval claimed.
 L8 T3 documentation and startup: `npm test` exit 0 (9/9); `git diff --check` exit 0; `npm start` initially exited 0 without listening due Windows drive-alias URL mismatch (RED), moved CLI startup to src/start.mjs, then curl HTTP 200 and browser loaded. Browser initially reported missing favicon, now inline data favicon; visual screenshot and real Meta delivery not verified. Scratch created by independent verifier outside repository remains for parent disposition.
+L9 T3 committed in 579ea90. Native assess medium (reviewDue false), escalated item 5 for startup environment; independent verifier S3-S4 pass, npm test 9/9 and child-process HTTP 200. Candidate work-unit boundaries: 62bdeaa, 2d5e8ce, 579ea90. No live integration or deployment.
