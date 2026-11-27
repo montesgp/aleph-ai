@@ -5,7 +5,7 @@ Configure a video, keyword and resource, then simulate comment and direct-messag
 ## Quick path
 
 1. Install Node.js 22 or newer. No packages, database or API keys are needed for the simulation.
-2. Run `npm start` and open `http://127.0.0.1:3000` on the same machine.
+2. On Windows, double-click `C:\shortcuts\run-aleph-ai-local.bat` (it calls the project-owned `tools/start-local.bat`), or run `npm start` and open `http://127.0.0.1:3000` on the same machine. The launcher checks Node, waits for the local console, then opens the browser; close its app console to stop it.
 3. Save a campaign with a video ID, keyword such as `security`, and resource URL. Simulate a matching comment on that video, then a matching DM using the campaign video ID. Read the simulated outbound messages on the right.
 4. Run `npm test` to verify matching, ignored input, duplicates, failed-send retry, concurrency, invalid forms, HTML escaping and local request guards.
 
