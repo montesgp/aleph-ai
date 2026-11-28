@@ -6,20 +6,27 @@ Configure a video, keyword and resource, then simulate comment and direct-messag
 
 1. Install Node.js 22 or newer. No packages, database or API keys are needed for the simulation.
 2. On Windows, double-click `C:\shortcuts\run-aleph-ai-local.bat` (it calls the project-owned `tools/start-local.bat`), or run `npm start` and open `http://127.0.0.1:3000` on the same machine. The launcher checks Node 22+, waits for the local console, then opens the browser. Opening it again reuses the existing local process; close its app console to stop it.
-3. Save a campaign with a video ID, keyword such as `security`, and resource URL. Simulate a matching comment on that video, then a matching DM using the campaign video ID. Read the simulated outbound messages on the right.
-4. Run `npm test` to verify matching, ignored input, duplicates, failed-send retry, concurrency, invalid forms, HTML escaping and local request guards.
+3. Save a campaign with a video ID, keyword and resource URL. Optionally add the reel URL and your own comment reply, which is sent exactly as written. The grey examples in the form (reel `DfSJigTRHHA`, keyword `NET`, resource `https://protocol-explorer-alpha.vercel.app/` and the NET comment reply) are placeholders only: nothing is saved or active until you enter the values and press **Guardar campaña**.
+   - A public reel shortcode such as `DfSJigTRHHA` is **not** the numeric Meta media ID that real comment webhooks carry; it only works in this simulation. For local testing, use the shortcode as the video ID, so a simulated comment with video ID `DfSJigTRHHA` matches.
+4. Simulate a matching comment on that video, then a DM. In a DM the video ID may be blank; a nonempty different ID is rejected. Optionally add the reel shared in the DM and the account name for the greeting. Read the simulated outbound messages on the right; nothing is sent to Instagram.
+5. Run `npm test` to verify matching, video context, clarification, ignored input, duplicates, failed-send retry, concurrency, invalid forms, HTML escaping and local request guards.
 
 ## Current behavior
 
 | Incoming event | Result |
 | --- | --- |
-| Matching comment on configured video | Simulated reply inviting the person to request the resource by DM. No unsolicited DM. |
-| Matching DM | Simulated resource delivery and occupation question. |
+| Matching comment on configured video | The configured comment reply, verbatim; without one, a default reply inviting the person to request the resource by DM. No unsolicited DM. |
+| DM with the keyword anywhere in the text (for example "Hola genio me pasas el recurso de NET") | Simulated resource delivery and occupation question, greeting the account name when given. |
+| DM with text and a shared reel matching the campaign reel URL | Same delivery; tracking query parameters such as `utm_source` do not affect the match. |
+| DM asking generically for "el recurso" or "la APP" without keyword or matching reel, or a NET request attached to a different reel | A clarification asking which resource they want, with a status notice. No link and no occupation question. |
+| DM sharing only a video with no text | Not supported yet: rejected as an invalid form. |
 | Nonmatching text or comment on another video | Ignored. |
 | Duplicate event ID of the same kind | Not sent twice within this process. |
 | Rejected form | HTTP 400 or 403; campaign and outbound timeline remain unchanged. |
 
-Only one campaign is held in memory. Configuration, history and deduplication disappear on restart. The UI listens on loopback and rejects foreign Host/Origin requests; **it has no user authentication and must not be publicly exposed or deployed to Railway as-is**. Resource links and simulated messages appear in the local UI. Do not enter secrets or personal contact data. Comment text deliberately does not claim that Instagram blocked links, because that claim has not been established.
+Only one campaign is held in memory. Configuration, sent-resource history and deduplication disappear on restart; the local outbox shows clarifications too, but this is not a durable full conversation audit or a profession classifier. The UI listens on loopback and rejects foreign Host/Origin requests; **it has no user authentication and must not be publicly exposed or deployed to Railway as-is**. Resource links and simulated messages appear in the local UI. Do not enter secrets or personal contact data. The default comment text deliberately does not claim that Instagram blocked links, because that claim has not been established; a custom reply is sent as you wrote it.
+
+Matching is rule-based, not a language model: it recognizes the keyword as a whole word and a fixed list of generic words (`recurso`, `recursos`, `app`, `apps`, `aplicación`). Misspellings, synonyms or other phrasings ("me mandás el link") are ignored rather than answered, and the flow never infers buying intent.
 
 ## Path to live operation
 

@@ -130,3 +130,134 @@ test('all user-supplied configuration, event IDs and messages are HTML-escaped',
   assert.doesNotMatch(after.body, /<script>/);
   assert.match(after.body, /&lt;script&gt;/);
 });
+
+const NET_REPLY = 'No estás obligado pero es más fácil si me seguís y me pedis por DM el recurso “NET”. Nos evitamos ambos bloqueos y me aseguro que te entregué el recurso. Esto también te abre la oportunidad de consultarme lo que necesites.';
+const NET_RESOURCE = 'https://protocol-explorer-alpha.vercel.app/';
+const NET_VIDEO = 'https://www.instagram.com/reel/DfSJigTRHHA/?utm_source=ig_web_copy_link&cnvx=MzRlODBiNWFlZA==&avpt=MzRlODBiNWFlZA==';
+const CLARIFY = '¿Qué recurso te interesa? Tengo varios; indícame la palabra clave o compárteme el video donde lo viste y te lo envío.';
+const netCampaign = { videoId: 'DfSJigTRHHA', keyword: 'NET', resource: NET_RESOURCE, videoUrl: NET_VIDEO, commentReply: NET_REPLY };
+const outbound = body => [...body.matchAll(/<article class="event">.*?<p>(.*?)<\/p><\/article>/gs)].map(match => match[1]);
+
+test('S1-S3 editor offers optional campaign and DM context fields with safe placeholders, not an active campaign', async t => {
+  const request = await local(t);
+  const home = await request();
+  assert.equal(home.status, 200);
+  for (const name of ['videoUrl', 'commentReply', 'sharedVideoUrl', 'accountName']) {
+    assert.match(home.body, new RegExp(`name="${name}"(?![^>]*required)[^>]*>`), name);
+  }
+  for (const name of ['keyword', 'resource', 'id', 'text']) assert.match(home.body, new RegExp(`name="${name}"[^>]*required`), name);
+  assert.match(home.body, /placeholder="https:\/\/www.instagram.com\/reel\/DfSJigTRHHA\/"/);
+  assert.match(home.body, /placeholder="DfSJigTRHHA"/);
+  assert.match(home.body, /placeholder="NET"/);
+  assert.match(home.body, /placeholder="https:\/\/protocol-explorer-alpha.vercel.app\/"/);
+  assert.ok(home.body.includes(`placeholder="${NET_REPLY}"`));
+  assert.match(home.body, /no es el ID numérico de medio de Meta/);
+  assert.match(home.body, /usa el código del reel \(DfSJigTRHHA\) como ID del video/);
+  assert.doesNotMatch(home.body, /value="(NET|DfSJigTRHHA)"/);
+  const before = await request('/simulate', { kind: 'dm', id: 'd0', text: 'NET' });
+  assert.equal(before.status, 400);
+  assert.deepEqual(outbound((await request()).body), []);
+});
+
+test('S2 configured comment copy is sent verbatim; blank optional fields keep previous default copy', async t => {
+  const request = await local(t);
+  const saved = await request('/configure', netCampaign);
+  assert.equal(saved.status, 200);
+  assert.match(saved.body, /Campaña guardada · solo simulación/);
+  assert.ok(saved.body.includes(`value="${NET_VIDEO.replaceAll('&', '&amp;')}"`));
+  assert.ok(saved.body.includes(`>${NET_REPLY}</textarea>`));
+  const comment = await request('/simulate', { kind: 'comment', id: 'c1', videoId: 'DfSJigTRHHA', text: 'NET por favor' });
+  assert.equal(comment.status, 200);
+  assert.match(comment.body, /Enviado en simulación/);
+  assert.deepEqual(outbound(comment.body), [NET_REPLY]);
+  const missingVideo = await request('/simulate', { kind: 'comment', id: 'c2', videoId: '', text: 'NET' });
+  assert.equal(missingVideo.status, 400);
+  assert.deepEqual(outbound((await request()).body), [NET_REPLY]);
+  const plain = await request('/configure', { videoId: 'v1', keyword: 'Security', resource: 'guide', videoUrl: '', commentReply: '  ' });
+  assert.equal(plain.status, 200);
+  assert.doesNotMatch(plain.body, /DfSJigTRHHA\/\?/);
+  const fallback = await request('/simulate', { kind: 'comment', id: 'c3', videoId: 'v1', text: 'security' });
+  assert.deepEqual(outbound(fallback.body), [NET_REPLY, '¡Gracias! Pídeme el recurso &quot;Security&quot; por mensaje directo y te lo envío. Si quieres, también puedes consultarme sobre esta profesión.']);
+});
+
+test('S1 and S3 DM context: tag in text, shared reel ignoring tracking, account greeting, blank video ID', async t => {
+  const request = await local(t);
+  assert.equal((await request('/configure', netCampaign)).status, 200);
+  const tagged = await request('/simulate', { kind: 'dm', id: 'd1', videoId: '', text: 'Hola genio me pasas el recurso de NET', sharedVideoUrl: '', accountName: 'Ana' });
+  assert.equal(tagged.status, 200);
+  assert.match(tagged.body, /Enviado en simulación/);
+  const shared = await request('/simulate', { kind: 'dm', id: 'd2', text: 'Hola me pasas el recurso', sharedVideoUrl: 'https://instagram.com/reel/DfSJigTRHHA?igsh=abc' });
+  assert.equal(shared.status, 200);
+  assert.match(shared.body, /Enviado en simulación/);
+  assert.deepEqual(outbound(shared.body), [
+    `¡Hola, Ana! Aquí tienes el recurso: ${NET_RESOURCE}\n¿A qué te dedicas?`,
+    `Aquí tienes el recurso: ${NET_RESOURCE}\n¿A qué te dedicas?`,
+  ]);
+  const mismatch = await request('/simulate', { kind: 'dm', id: 'd3', videoId: 'other', text: 'NET' });
+  assert.equal(mismatch.status, 400);
+  const videoOnly = await request('/simulate', { kind: 'dm', id: 'd4', text: '', sharedVideoUrl: NET_VIDEO });
+  assert.equal(videoOnly.status, 400);
+  assert.equal(outbound((await request()).body).length, 2);
+});
+
+test('S3 generic APP or resource request shows a clarification notice and sends no resource', async t => {
+  const request = await local(t);
+  assert.equal((await request('/configure', netCampaign)).status, 200);
+  const first = await request('/simulate', { kind: 'dm', id: 'd1', text: 'Hola me envias la APP', accountName: 'Ana' });
+  assert.equal(first.status, 200);
+  assert.match(first.body, /role="status">Aclaración enviada en simulación: se preguntó qué recurso quiere; no se envió ningún enlace\.</);
+  const second = await request('/simulate', { kind: 'dm', id: 'd2', text: 'Hola me pasas el recurso', sharedVideoUrl: 'https://www.instagram.com/reel/OtherCode1/' });
+  assert.match(second.body, /Aclaración enviada en simulación/);
+  assert.deepEqual(outbound(second.body), [`¡Hola, Ana! ${CLARIFY}`, CLARIFY]);
+  assert.ok(!second.body.includes(`recurso: ${NET_RESOURCE}`));
+  const duplicate = await request('/simulate', { kind: 'dm', id: 'd1', text: 'Hola me envias la APP' });
+  assert.match(duplicate.body, /Duplicado/);
+  assert.equal(outbound(duplicate.body).length, 2);
+});
+
+test('S3 existing DM without account name preserves its delivery text', async t => {
+  const request = await local(t);
+  assert.equal((await request('/configure', { videoId: 'video-1', keyword: 'Security', resource: 'R' })).status, 200);
+  const result = await request('/simulate', { kind: 'dm', id: 'd1', videoId: 'video-1', text: 'security' });
+  assert.equal(result.status, 200);
+  assert.deepEqual(outbound(result.body), ['Aquí tienes el recurso: R\n¿A qué te dedicas?']);
+});
+
+test('S2 comment rejects DM-only context without changing outbound history', async t => {
+  const request = await local(t);
+  assert.equal((await request('/configure', netCampaign)).status, 200);
+  for (const extra of [{ accountName: 'Ana' }, { sharedVideoUrl: 'https://www.instagram.com/reel/OtherCode1/' }]) {
+    const result = await request('/simulate', { kind: 'comment', id: 'c1', videoId: 'DfSJigTRHHA', text: 'NET', ...extra });
+    assert.equal(result.status, 400);
+    assert.deepEqual(outbound(result.body), []);
+  }
+});
+
+test('S1 invalid campaign video URL and sibling-route fields are rejected without changing state', async t => {
+  const request = await local(t);
+  assert.equal((await request('/configure', netCampaign)).status, 200);
+  assert.equal((await request('/simulate', { kind: 'dm', id: 'ok', text: 'NET' })).status, 200);
+  const before = (await request()).body;
+  for (const [path, fields] of [
+    ['/configure', { ...netCampaign, videoId: 'changed', videoUrl: 'https://evil.example/reel/DfSJigTRHHA/' }],
+    ['/configure', { ...netCampaign, videoId: 'changed', sharedVideoUrl: NET_VIDEO }],
+    ['/configure', { ...netCampaign, videoId: 'changed', accountName: 'Ana' }],
+    ['/simulate', { kind: 'comment', id: 'bad', videoId: 'DfSJigTRHHA', text: 'NET', commentReply: 'otro' }],
+    ['/simulate', { kind: 'dm', id: 'bad', text: 'NET', videoUrl: NET_VIDEO }],
+  ]) {
+    const result = await request(path, fields);
+    assert.equal(result.status, 400, `${path}: ${Object.keys(fields)}`);
+    assert.equal((await request()).body, before);
+  }
+});
+
+test('optional campaign and DM fields are HTML-escaped', async t => {
+  const request = await local(t);
+  const marker = '<script>alert("x")</script>';
+  assert.equal((await request('/configure', { ...netCampaign, commentReply: `NET${marker}` })).status, 200);
+  const shown = await request('/simulate', { kind: 'dm', id: 'd1', text: 'NET', accountName: marker });
+  assert.equal(shown.status, 200);
+  assert.doesNotMatch(shown.body, /<script>/);
+  assert.ok(shown.body.includes('NET&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</textarea>'));
+  assert.ok(shown.body.includes('¡Hola, &lt;script&gt;'));
+});
