@@ -176,6 +176,16 @@ test('S3 generic resource or APP request without context asks which resource and
   assert.deepEqual(flow.history(), []);
 });
 
+test('S1 malformed or non-reel shared video URL rejects without sending or marking processed', async () => {
+  const { flow, calls } = netSetup();
+  for (const sharedVideoUrl of ['hola', '', 'https://www.instagram.com/p/OtherCode1/', 'https://evil.example/reel/DfSJigTRHHA/']) {
+    await assert.rejects(flow.receive({ id: 'bad', kind: 'dm', text: 'NET', sharedVideoUrl }), /sharedVideoUrl/);
+  }
+  assert.deepEqual(calls, []);
+  assert.deepEqual(flow.history(), []);
+  assert.deepEqual(await flow.receive({ id: 'bad', kind: 'dm', text: 'NET' }), { status: 'sent' });
+});
+
 test('S3 conflicting explicit NET tag and different shared reel asks rather than sending NET', async () => {
   const { flow, calls } = netSetup();
   const event = { id: 'conflict', kind: 'dm', text: 'Hola me pasas NET', sharedVideoUrl: 'https://www.instagram.com/reel/OtherCode1/' };

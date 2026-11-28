@@ -215,6 +215,17 @@ test('S3 generic APP or resource request shows a clarification notice and sends 
   assert.equal(outbound(duplicate.body).length, 2);
 });
 
+test('S1 invalid shared reel URL is rejected instead of silently routing NET', async t => {
+  const request = await local(t);
+  assert.equal((await request('/configure', netCampaign)).status, 200);
+  for (const sharedVideoUrl of ['hola', 'https://www.instagram.com/p/OtherCode1/', 'https://evil.example/reel/DfSJigTRHHA/']) {
+    const result = await request('/simulate', { kind: 'dm', id: 'bad', text: 'NET', sharedVideoUrl });
+    assert.equal(result.status, 400, sharedVideoUrl);
+    assert.deepEqual(outbound(result.body), []);
+  }
+  assert.equal((await request('/simulate', { kind: 'dm', id: 'bad', text: 'NET' })).status, 200);
+});
+
 test('S3 existing DM without account name preserves its delivery text', async t => {
   const request = await local(t);
   assert.equal((await request('/configure', { videoId: 'video-1', keyword: 'Security', resource: 'R' })).status, 200);

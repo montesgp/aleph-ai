@@ -47,7 +47,9 @@ export function createFlow({ connector } = {}) {
       if (kind !== 'comment' && kind !== 'dm') throw new TypeError('kind must be comment or dm');
       if (kind === 'comment' && !nonempty(videoId)) throw new TypeError('videoId must be a nonempty string');
       if (!nonempty(text)) throw new TypeError('text must be a nonempty string');
-      if (sharedVideoUrl !== undefined && typeof sharedVideoUrl !== 'string') throw new TypeError('sharedVideoUrl must be a string');
+      if (sharedVideoUrl !== undefined && (typeof sharedVideoUrl !== 'string' || !reelShortcode(sharedVideoUrl))) {
+        throw new TypeError('sharedVideoUrl must be an https instagram.com /reel/<shortcode>/ URL');
+      }
       if (accountName !== undefined && typeof accountName !== 'string') throw new TypeError('accountName must be a string');
       const key = `${kind}:${id}`;
       if (processed.has(key) || inFlight.has(key)) return { status: 'duplicate' };
