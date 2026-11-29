@@ -273,6 +273,22 @@ test('optional campaign and DM fields are HTML-escaped', async t => {
   assert.ok(shown.body.includes('¡Hola, &lt;script&gt;'));
 });
 
+test('S3 prospect area stays empty after simulated activity and does not leak account markup', async t => {
+  const request = await local(t);
+  assert.equal((await request('/configure', { videoId: 'v1', keyword: 'Security', resource: 'guide' })).status, 200);
+  const comment = await request('/simulate', { kind: 'comment', id: 'c1', videoId: 'v1', text: 'security' });
+  assert.equal(comment.status, 200);
+  assert.match(comment.body, /Enviado en simulación/);
+  const dm = await request('/simulate', { kind: 'dm', id: 'd1', text: 'security', accountName: 'ana<b>dev' });
+  assert.equal(dm.status, 200);
+  assert.match(dm.body, /ana&lt;b&gt;dev/);
+  const prospects = dm.body.match(/<section[^>]* id="prospectos"[^>]*>(.*?)<\/section>/s)?.[1];
+  assert.ok(prospects);
+  assert.match(prospects, /así que esta lista está vacía/);
+  assert.doesNotMatch(prospects, /ana|<article|<form|<a |<button/);
+  assert.equal((dm.body.match(/<form /g) || []).length, 2);
+});
+
 test('S1-S3 console exposes on-page navigation, an honest empty prospect area and responsive, reduced-motion styles', async t => {
   const request = await local(t);
   const home = await request();
@@ -283,7 +299,8 @@ test('S1-S3 console exposes on-page navigation, an honest empty prospect area an
   assert.deepEqual(targets, ['campana', 'probar', 'salidas', 'prospectos', 'integraciones']);
   for (const id of targets) assert.match(home.body, new RegExp(`<section[^>]* id="${id}"`), id);
   assert.doesNotMatch(nav, /<button/);
-  assert.match(home.body, /role="status"[^>]*>[^<]*Simulación local[^<]*<\/[a-z]+>/);
+  assert.match(home.body, /<p class="orb-state">Simulación local<\/p>/);
+  assert.doesNotMatch(home.body, /class="orb-state" role="status"/);
   assert.match(home.body, /Meta desconectada/);
   const prospects = home.body.match(/<section[^>]* id="prospectos"[^>]*>(.*?)<\/section>/s)?.[1];
   assert.ok(prospects, 'prospect section');
