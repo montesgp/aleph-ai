@@ -282,6 +282,8 @@ test('S3 prospect area stays empty after simulated activity and does not leak ac
   const dm = await request('/simulate', { kind: 'dm', id: 'd1', text: 'security', accountName: 'ana<b>dev' });
   assert.equal(dm.status, 200);
   assert.match(dm.body, /ana&lt;b&gt;dev/);
+  assert.match(dm.body, /<p class="notice" role="status">[^<]+<\/p>/);
+  assert.equal((dm.body.match(/role="status"/g) || []).length, 1);
   const prospects = dm.body.match(/<section[^>]* id="prospectos"[^>]*>(.*?)<\/section>/s)?.[1];
   assert.ok(prospects);
   assert.match(prospects, /así que esta lista está vacía/);
