@@ -291,19 +291,21 @@ test('S3 prospect area stays empty after simulated activity and does not leak ac
   assert.equal((dm.body.match(/<form /g) || []).length, 2);
 });
 
-test('S1-S3 console exposes on-page navigation, an honest empty prospect area and responsive, reduced-motion styles', async t => {
+test('S2 world map portals link to real on-page territories with responsive, reduced-motion styles and no external assets', async t => {
   const request = await local(t);
   const home = await request();
   assert.equal(home.status, 200);
-  const nav = home.body.match(/<nav aria-label="Secciones de la consola">(.*?)<\/nav>/s)?.[1];
-  assert.ok(nav, 'navigation landmark');
+  assert.match(home.body, /<header class="world" id="mapa">/);
+  const nav = home.body.match(/<nav aria-label="Mapa del mundo Aleph">(.*?)<\/nav>/s)?.[1];
+  assert.ok(nav, 'world map landmark');
   const targets = [...nav.matchAll(/<a href="#([a-z-]+)"/g)].map(match => match[1]);
-  assert.deepEqual(targets, ['campana', 'probar', 'salidas', 'prospectos', 'integraciones']);
+  assert.deepEqual(targets, ['manana', 'campana', 'probar', 'salidas', 'prospectos', 'integraciones']);
   for (const id of targets) assert.match(home.body, new RegExp(`<section[^>]* id="${id}"`), id);
-  assert.doesNotMatch(nav, /<button/);
-  assert.match(home.body, /<p class="orb-state">Simulación local<\/p>/);
-  assert.doesNotMatch(home.body, /class="orb-state" role="status"/);
+  assert.doesNotMatch(nav, /<button|<form/);
+  assert.match(home.body, /<svg class="terrain"[^>]*aria-hidden="true"/);
+  assert.match(home.body, /<a class="to-map" href="#mapa">Volver al mapa<\/a>/);
   assert.match(home.body, /Meta desconectada/);
+  assert.doesNotMatch(home.body, /class="orb-state" role="status"/);
   const prospects = home.body.match(/<section[^>]* id="prospectos"[^>]*>(.*?)<\/section>/s)?.[1];
   assert.ok(prospects, 'prospect section');
   assert.match(prospects, /<h2[^>]*>Posibles alumnos y clientes<\/h2>/);
@@ -312,14 +314,35 @@ test('S1-S3 console exposes on-page navigation, an honest empty prospect area an
   assert.match(prospects, /Aleph todavía no clasifica perfiles/);
   assert.doesNotMatch(prospects, /<article|<form/);
   assert.doesNotMatch(prospects.replace(/<[^>]+>/g, ''), /\d/);
-  assert.match(home.body, /@media\s*\(max-width:\s*\d+px\)/);
-  assert.match(home.body, /\.shell\{grid-template-columns:minmax\(0,1fr\);padding:1rem\}/);
-  assert.match(home.body, /\.shell>\*\{min-width:0\}/);
-  assert.match(home.body, /\.work,\.side\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(home.body, /\.rail\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(home.body, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(home.body, /@media\s*\(max-width:\s*\d+px\)\{[^@]*\.portal\{position:static/);
+  assert.match(home.body, /\.journey>\*,\.region>\*\{min-width:0\}/);
+  assert.match(home.body, /\.world\{[^}]*overflow:hidden/);
+  assert.match(home.body, /@media\s*\(prefers-reduced-motion:\s*reduce\)\{[^@]*animation:none/);
+  assert.match(home.body, /@keyframes /);
   assert.match(home.body, /:focus-visible\{outline:/);
-  assert.doesNotMatch(home.body, /https?:\/\/[^"'\s]*\.(png|jpe?g|webp|svg|woff2?)|@import|<script/);
+  assert.doesNotMatch(home.body, /https?:\/\/[^"'\s]*\.(png|jpe?g|webp|svg|woff2?)|@import|<script|<img/);
   const configured = await request('/configure', { videoId: 'v1', keyword: 'Security', resource: 'guide' });
   assert.match(configured.body, /<section[^>]* id="prospectos"[^>]*>(?:(?!<\/section>).)*No hay conversaciones reales/s);
+});
+
+test('S4 Aleph morning entry is visibly unavailable and every source shows an honest empty state', async t => {
+  const request = await local(t);
+  await request('/configure', { videoId: 'v1', keyword: 'Security', resource: 'guide' });
+  await request('/simulate', { kind: 'dm', id: 'd1', text: 'security' });
+  const home = await request();
+  assert.equal(home.status, 200);
+  const morning = home.body.match(/<section[^>]* id="manana"[^>]*>(.*?)<\/section>/s)?.[1];
+  assert.ok(morning, 'morning entry section');
+  assert.match(morning, /<h2[^>]*>Aleph, tu entrada de cada mañana<\/h2>/);
+  assert.match(morning, /<input id="ask"[^>]* disabled[^>]*aria-describedby="ask-note"/);
+  assert.match(morning, /<button type="button" disabled>Preguntar a Aleph<\/button>/);
+  assert.match(morning, /id="ask-note">Aleph todavía no responde: no hay un agente conectado\./);
+  assert.doesNotMatch(morning, /<form|name="|role="status"|<article/);
+  for (const source of ['Resuelto ayer', 'Para hoy', 'Próximos eventos', 'Calendario', 'Ideas pendientes', 'Proyectos']) {
+    assert.match(morning, new RegExp(`<h3>${source}</h3><p>Sin conectar[.:]`), source);
+  }
+  const text = morning.replace(/<[^>]+>/g, ' ');
+  assert.doesNotMatch(text, /\d/);
+  assert.doesNotMatch(text, /security|guide|Aquí tienes/i);
+  assert.equal((home.body.match(/<form /g) || []).length, 2);
 });
