@@ -272,3 +272,35 @@ test('optional campaign and DM fields are HTML-escaped', async t => {
   assert.ok(shown.body.includes('NET&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</textarea>'));
   assert.ok(shown.body.includes('¡Hola, &lt;script&gt;'));
 });
+
+test('S1-S3 console exposes on-page navigation, an honest empty prospect area and responsive, reduced-motion styles', async t => {
+  const request = await local(t);
+  const home = await request();
+  assert.equal(home.status, 200);
+  const nav = home.body.match(/<nav aria-label="Secciones de la consola">(.*?)<\/nav>/s)?.[1];
+  assert.ok(nav, 'navigation landmark');
+  const targets = [...nav.matchAll(/<a href="#([a-z-]+)"/g)].map(match => match[1]);
+  assert.deepEqual(targets, ['campana', 'probar', 'salidas', 'prospectos', 'integraciones']);
+  for (const id of targets) assert.match(home.body, new RegExp(`<section[^>]* id="${id}"`), id);
+  assert.doesNotMatch(nav, /<button/);
+  assert.match(home.body, /role="status"[^>]*>[^<]*Simulación local[^<]*<\/[a-z]+>/);
+  assert.match(home.body, /Meta desconectada/);
+  const prospects = home.body.match(/<section[^>]* id="prospectos"[^>]*>(.*?)<\/section>/s)?.[1];
+  assert.ok(prospects, 'prospect section');
+  assert.match(prospects, /<h2[^>]*>Posibles alumnos y clientes<\/h2>/);
+  assert.match(prospects, /No hay conversaciones reales ni cuentas sociales conectadas/);
+  assert.match(prospects, /El origen de cada contacto se mostrará cuando exista una ingesta real/);
+  assert.match(prospects, /Aleph todavía no clasifica perfiles/);
+  assert.doesNotMatch(prospects, /<article|<form/);
+  assert.doesNotMatch(prospects.replace(/<[^>]+>/g, ''), /\d/);
+  assert.match(home.body, /@media\s*\(max-width:\s*\d+px\)/);
+  assert.match(home.body, /\.shell\{grid-template-columns:minmax\(0,1fr\);padding:1rem\}/);
+  assert.match(home.body, /\.shell>\*\{min-width:0\}/);
+  assert.match(home.body, /\.work,\.side\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(home.body, /\.rail\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(home.body, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(home.body, /:focus-visible\{outline:/);
+  assert.doesNotMatch(home.body, /https?:\/\/[^"'\s]*\.(png|jpe?g|webp|svg|woff2?)|@import|<script/);
+  const configured = await request('/configure', { videoId: 'v1', keyword: 'Security', resource: 'guide' });
+  assert.match(configured.body, /<section[^>]* id="prospectos"[^>]*>(?:(?!<\/section>).)*No hay conversaciones reales/s);
+});

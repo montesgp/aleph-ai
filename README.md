@@ -8,8 +8,18 @@ Configure a video, keyword and resource, then simulate comment and direct-messag
 2. On Windows, double-click `C:\shortcuts\run-aleph-ai-local.bat` (it calls the project-owned `tools/start-local.bat`), or run `npm start` and open `http://127.0.0.1:3000` on the same machine. The launcher checks Node 22+, waits for the local console, then opens the browser. Opening it again reuses the existing local process; close its app console to stop it.
 3. Save a campaign with a video ID, keyword and resource URL. Optionally add the reel URL and your own comment reply, which is sent exactly as written. The grey examples in the form (reel `DfSJigTRHHA`, keyword `NET`, resource `https://protocol-explorer-alpha.vercel.app/` and the NET comment reply) are placeholders only: nothing is saved or active until you enter the values and press **Guardar campaña**.
    - A public reel shortcode such as `DfSJigTRHHA` is **not** the numeric Meta media ID that real comment webhooks carry; it only works in this simulation. For local testing, use the shortcode as the video ID, so a simulated comment with video ID `DfSJigTRHHA` matches.
-4. Simulate a matching comment on that video, then a DM. In a DM the video ID may be blank; a nonempty different ID is rejected. Optionally add the reel shared in the DM and the account name for the greeting. Read the simulated outbound messages on the right; nothing is sent to Instagram.
-5. Run `npm test` to verify matching, video context, clarification, ignored input, duplicates, failed-send retry, concurrency, invalid forms, HTML escaping and local request guards.
+4. Simulate a matching comment on that video, then a DM. In a DM the video ID may be blank; a nonempty different ID is rejected. Optionally add the reel shared in the DM and the account name for the greeting. Read the simulated outbound messages under **Salidas simuladas**; nothing is sent to Instagram.
+5. Run `npm test` to verify matching, video context, clarification, ignored input, duplicates, failed-send retry, concurrency, invalid forms, HTML escaping, local request guards and the console's navigation and empty prospect area.
+
+## Console layout
+
+The console (`src/console-view.mjs`, server-rendered HTML and CSS with local system fonts, no scripts or external assets) has three areas, stacked on narrow screens:
+
+- A left rail whose links jump to sections on the same page: campaign, input test, simulated outputs, prospects and integrations.
+- A central work area with the campaign and simulation forms and the simulated outbox.
+- A right column with the status orb (**Simulación local, Meta desconectada**; its ring rotates slowly and stops when the system requests reduced motion), the integration status and **Posibles alumnos y clientes**.
+
+The prospect area is deliberately empty. No real conversations or social accounts are connected, the source of each contact will only be shown once real message ingestion exists, and Aleph does not classify profiles as training students or consulting/software-factory clients yet. It shows no counts, sample leads or actions.
 
 ## Current behavior
 
