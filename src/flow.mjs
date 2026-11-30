@@ -30,14 +30,17 @@ export function createFlow({ connector } = {}) {
   const inFlight = new Set();
 
   return {
-    configure({ videoId, keyword, resource, videoUrl, commentReply } = {}) {
+    configure({ videoId, keyword, keywordVariants, resource, videoUrl, commentReply } = {}) {
       for (const [name, value] of Object.entries({ videoId, keyword, resource })) {
         if (!nonempty(value)) throw new TypeError(`${name} must be a nonempty string`);
       }
       const shortcode = typeof videoUrl === 'string' ? reelShortcode(videoUrl) : undefined;
       if (videoUrl !== undefined && !shortcode) throw new TypeError('videoUrl must be an https instagram.com /reel/<shortcode>/ URL');
       if (commentReply !== undefined && !nonempty(commentReply)) throw new TypeError('commentReply must be a nonempty string');
-      config = { videoId: videoId.trim(), keyword: keyword.trim(), resource: resource.trim(), shortcode, commentReply: commentReply?.trim() };
+      if (keywordVariants !== undefined && (typeof keywordVariants !== 'string' || keywordVariants.length > 2000)) throw new TypeError('keywordVariants must be a string of up to 2000 characters');
+      const variants = keywordVariants?.split(/\r?\n/u).map(value => value.trim()).filter(Boolean) ?? [];
+      if (variants.length > 50 || variants.some(value => value.length > 128)) throw new TypeError('keywordVariants must contain up to 50 lines of at most 128 characters each');
+      config = { videoId: videoId.trim(), keyword: keyword.trim(), keywordVariants: variants, resource: resource.trim(), shortcode, commentReply: commentReply?.trim() };
     },
     // Simulation only: messageId stands in for the conversation; a real adapter
     // must resolve the recipient from the webhook sender, never the message ID.
@@ -57,9 +60,10 @@ export function createFlow({ connector } = {}) {
       const sharedCode = kind === 'dm' && sharedVideoUrl !== undefined ? reelShortcode(sharedVideoUrl) : undefined;
       const sharedMatch = config.shortcode !== undefined && sharedCode === config.shortcode;
       const conflict = sharedCode !== undefined && config.shortcode !== undefined && sharedCode !== config.shortcode;
-      const deliver = !conflict && (matches(text, config.keyword) || sharedMatch);
+      const approvedKeyword = [config.keyword, ...config.keywordVariants].some(value => matches(text, value));
+      const deliver = !conflict && (approvedKeyword || sharedMatch);
       // A conflicting reel or generic request needs clarification, never an arbitrary link.
-      const clarify = !deliver && kind === 'dm' && (genericRequest(text) || (conflict && matches(text, config.keyword)));
+      const clarify = !deliver && kind === 'dm' && (genericRequest(text) || (conflict && approvedKeyword));
       if (!deliver && !clarify) return { status: 'ignored' };
       const greeting = nonempty(accountName) ? `¡Hola, ${accountName.trim()}! ` : '';
       inFlight.add(key);

@@ -1,8 +1,15 @@
 import http from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { createFlow } from './flow.mjs';
 import { renderConsole } from './console-view.mjs';
 
 const MAX_BODY = 8192;
+const CLIENT_MODULES = new Map([
+  ['/world-scene.mjs', new URL('./world-scene.mjs', import.meta.url)],
+  ['/variant-chips.mjs', new URL('./variant-chips.mjs', import.meta.url)],
+  ['/assets/three.module.js', new URL('../node_modules/three/build/three.module.js', import.meta.url)],
+  ['/assets/three.core.js', new URL('../node_modules/three/build/three.core.js', import.meta.url)],
+]);
 // Blank optional fields are treated as absent, as browsers submit empty inputs.
 function parseForm(raw, required, optional = []) {
   const params = new URLSearchParams(raw);
@@ -48,12 +55,19 @@ export function createServer() {
         (request.method === 'POST' && request.headers.origin !== undefined && request.headers.origin !== `http://${localHost}`)) {
       return send(403, 'Acceso prohibido');
     }
+    if (request.method === 'GET' && CLIENT_MODULES.has(request.url)) {
+      try {
+        const source = await readFile(CLIENT_MODULES.get(request.url));
+        response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+        return response.end(source);
+      } catch { return send(503, 'El recurso visual no está disponible.'); }
+    }
     if (request.method === 'GET' && request.url === '/') return send(200);
     if (request.method !== 'POST' || !['/configure', '/simulate'].includes(request.url)) return send(404, 'Página no encontrada');
     try {
       const raw = await bodyOf(request);
       if (request.url === '/configure') {
-        const next = parseForm(raw, ['videoId', 'keyword', 'resource'], ['videoUrl', 'commentReply']);
+        const next = parseForm(raw, ['videoId', 'keyword', 'resource'], ['videoUrl', 'keywordVariants', 'commentReply']);
         flow.configure(next);
         config = Object.fromEntries(Object.entries(next).map(([key, value]) => [key, value.trim()]));
         return send(200, 'Campaña guardada · solo simulación');

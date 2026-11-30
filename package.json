@@ -2,9 +2,14 @@
   "name": "aleph-instagram-resource-flow",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node src/start.mjs",
     "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
   }
 }

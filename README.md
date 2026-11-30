@@ -4,20 +4,21 @@ Configure a video, keyword and resource, then simulate comment and direct-messag
 
 ## Quick path
 
-1. Install Node.js 22 or newer. No packages, database or API keys are needed for the simulation.
-2. On Windows, double-click `C:\shortcuts\run-aleph-ai-local.bat` (it calls the project-owned `tools/start-local.bat`), or run `npm start` and open `http://127.0.0.1:3000` on the same machine. The launcher checks Node 22+, waits for the local console, then opens the browser. Opening it again reuses the existing local process; close its app console to stop it.
-3. Save a campaign with a video ID, keyword and resource URL. Optionally add the reel URL and your own comment reply, which is sent exactly as written. The grey examples in the form (reel `DfSJigTRHHA`, keyword `NET`, resource `https://protocol-explorer-alpha.vercel.app/` and the NET comment reply) are placeholders only: nothing is saved or active until you enter the values and press **Guardar campaña**.
+1. Install Node.js 22 or newer and run `npm install` once in this project for the local Three.js renderer. No database or API keys are needed for the simulation. If WebGL is unavailable, the page retains its accessible SVG world.
+2. On Windows, double-click `C:\shortcuts\run-aleph-ai-local.bat` (it calls the project-owned `tools/start-local.bat`), or run `npm start` and open `http://127.0.0.1:3000` on the same machine. The launcher checks Node 22+, waits for the local console, then opens the browser. Opening it again reuses a running instance only when it serves the current Aleph world. If an older Aleph console occupies port 3000, the launcher reports it instead of showing stale content or stopping that process; close the old app console yourself and launch again. Closing the app console stops its local simulation, including any campaign stored only in its memory.
+3. Save a campaign with a video ID, primary keyword and resource URL. For approved spelling variants, put one phrase per line in **Variantes aprobadas** (optional; up to 50 nonblank lines of at most 128 characters each, with 2,000 characters total). Optionally add the reel URL and your own comment reply, which is sent exactly as written. The grey examples in the form (reel `DfSJigTRHHA`, keyword `NET`, resource `https://protocol-explorer-alpha.vercel.app/` and the NET comment reply) are placeholders only: nothing is saved or active until you enter the values and press **Guardar campaña**.
    - A public reel shortcode such as `DfSJigTRHHA` is **not** the numeric Meta media ID that real comment webhooks carry; it only works in this simulation. For local testing, use the shortcode as the video ID, so a simulated comment with video ID `DfSJigTRHHA` matches.
 4. Simulate a matching comment on that video, then a DM. In a DM the video ID may be blank; a nonempty different ID is rejected. Optionally add the reel shared in the DM and the account name for the greeting. Read the simulated outbound messages under **Salidas simuladas**; nothing is sent to Instagram.
 5. Run `npm test` to verify matching, video context, clarification, ignored input, duplicates, failed-send retry, concurrency, invalid forms, HTML escaping, local request guards, the world map links, the unavailable Aleph morning entry and the empty prospect area.
 
 ## Console layout
 
-The console (`src/console-view.mjs`, server-rendered HTML, CSS and an inline SVG landscape drawn for this project, with local system fonts, no scripts, images or external assets) opens on a world map instead of a dashboard:
+The console (`src/console-view.mjs`, server-rendered HTML with local system fonts and no external network assets) opens on a Three.js scene instead of a dashboard. The server serves only exact local module paths, and the inline SVG remains as the no-WebGL/no-JavaScript fallback:
 
-- **The map.** A night landscape with the Aleph core in the centre and five territories around it. Each territory is a keyboard-reachable link to its place further down the same page: **Aleph** (morning entry), **Puerto de campañas**, **Forja de pruebas**, **Salidas simuladas**, **Posibles alumnos y clientes** and **Estado de integraciones**. On narrow screens the territories become a two-column grid under the core. A **Volver al mapa** link stays in the corner.
-- **The journey.** Below the map, the territories follow one dotted trail. Only the campaign form, the simulation form and the simulated outbox work.
-- **Motion.** The core floats and its two orbits turn; a territory's gate rises when hovered or focused. Both stop when the system requests reduced motion.
+- **The world.** A real 3D scene of a floating core, ringed islands, lights and terrain, with HTML links for keyboard navigation. The central Aleph opens **La sala de Aleph** (`#voz`); separate destinations lead to **Tu jornada**, **Puerto de campañas**, **Forja de pruebas**, **Salidas simuladas**, **Posibles alumnos y clientes** and **Estado de integraciones**. On narrow screens the links become a two-column grid under the core. A **Volver al mapa** link stays in the corner.
+- **The room.** Clicking the central link opens a second spatial scene. Voice controls are explicitly disabled: this version does not request device access, record, listen, speak or answer. The ambient motion does not indicate an active microphone. A future dedicated-PC integration needs separate permissions and agent/audio services.
+- **The journey.** Below the room, the destinations follow one dotted trail. Only the campaign form, the simulation form and the simulated outbox work. Approved keyword variants become editable/removable chips when JavaScript runs; without it the same form uses a newline-separated textarea.
+- **Motion.** The Three.js scene has gentle depth and pointer parallax; gates react to hover or focus. With reduced motion the scene renders a static frame and the CSS animations stop. Without WebGL, the inline SVG and ordinary links remain usable.
 
 **Aleph, tu entrada de cada mañana** is where the daily briefing will live: what was resolved yesterday, what is due today, upcoming events, calendar, pending ideas and projects. **None of this works yet.** The question field and **Preguntar a Aleph** button are disabled because no agent is connected, and each source says **Sin conectar** instead of showing tasks, events, counts or agent replies. No tasks, calendars or notes are read, and no reminders are sent.
 
@@ -28,7 +29,7 @@ The prospect area is deliberately empty. No real conversations or social account
 | Incoming event | Result |
 | --- | --- |
 | Matching comment on configured video | The configured comment reply, verbatim; without one, a default reply inviting the person to request the resource by DM. No unsolicited DM. |
-| DM with the keyword anywhere in the text (for example "Hola genio me pasas el recurso de NET") | Simulated resource delivery and occupation question, greeting the account name when given. |
+| DM with the primary keyword or an approved variant anywhere in the text (for example "Hola genio me pasas el recurso de NET") | Simulated resource delivery and occupation question, greeting the account name when given. |
 | DM with text and a shared reel matching the campaign reel URL | Same delivery; tracking query parameters such as `utm_source` do not affect the match. |
 | DM asking generically for "el recurso" or "la APP" without keyword or matching reel, or a NET request attached to a different reel | A clarification asking which resource they want, with a status notice. No link and no occupation question. |
 | DM sharing only a video with no text | Not supported yet: rejected as an invalid form. |
@@ -38,7 +39,7 @@ The prospect area is deliberately empty. No real conversations or social account
 
 Only one campaign is held in memory. Configuration, sent-resource history and deduplication disappear on restart; the local outbox shows clarifications too, but this is not a durable full conversation audit or a profession classifier. The UI listens on loopback and rejects foreign Host/Origin requests; **it has no user authentication and must not be publicly exposed or deployed to Railway as-is**. Resource links and simulated messages appear in the local UI. Do not enter secrets or personal contact data. The default comment text deliberately does not claim that Instagram blocked links, because that claim has not been established; a custom reply is sent as you wrote it.
 
-Matching is rule-based, not a language model: it recognizes the keyword as a whole word and a fixed list of generic words (`recurso`, `recursos`, `app`, `apps`, `aplicación`). Misspellings, synonyms or other phrasings ("me mandás el link") are ignored rather than answered, and the flow never infers buying intent.
+Matching is rule-based, not a language model: it recognizes the primary keyword and each approved variant as a whole word or phrase (case-insensitive), and a fixed list of generic words (`recurso`, `recursos`, `app`, `apps`, `aplicación`) for DM clarification. To catch `robotic-lab`, `robotics-lab` or `robotcs-labs` for `robotics-labs`, enter those exact variants in the campaign; unapproved misspellings and synonyms are not guessed or sent a resource. Other phrasings ("me mandás el link") are ignored rather than answered, and the flow never infers buying intent.
 
 ## Path to live operation
 

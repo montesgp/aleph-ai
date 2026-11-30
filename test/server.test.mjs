@@ -138,6 +138,47 @@ const CLARIFY = '¿Qué recurso te interesa? Tengo varios; indícame la palabra 
 const netCampaign = { videoId: 'DfSJigTRHHA', keyword: 'NET', resource: NET_RESOURCE, videoUrl: NET_VIDEO, commentReply: NET_REPLY };
 const outbound = body => [...body.matchAll(/<article class="event">.*?<p>(.*?)<\/p><\/article>/gs)].map(match => match[1]);
 
+test('approved campaign variants match comments and DMs without guessing or changing rejected state', async t => {
+  const request = await local(t);
+  const home = await request();
+  assert.equal(home.status, 200);
+  assert.match(home.body, /name="keywordVariants"/);
+  const campaign = { videoId: 'v', keyword: 'robotics-labs', keywordVariants: 'robotic-lab\nrobotics-lab\nrobotcs-labs\n<script>', resource: 'https://example.org/robotics' };
+  const saved = await request('/configure', campaign);
+  assert.equal(saved.status, 200);
+  assert.match(saved.body, /Campaña guardada · solo simulación/);
+  assert.match(saved.body, /robotcs-labs/);
+  assert.match(saved.body, /&lt;script&gt;/);
+  assert.doesNotMatch(saved.body, /<script>/);
+  for (const [id, text] of [['c1', 'robotic-lab'], ['c2', 'ROBOTICS-LAB!'], ['c3', 'robotcs-labs'], ['c4', 'robotics-labs']]) {
+    const result = await request('/simulate', { kind: 'comment', id, videoId: 'v', text });
+    assert.equal(result.status, 200);
+    assert.match(result.body, /Enviado en simulación/);
+    assert.equal(outbound(result.body).length, Number(id.slice(1)));
+  }
+  const dm = await request('/simulate', { kind: 'dm', id: 'd1', text: 'robotcs-labs por favor' });
+  assert.equal(dm.status, 200);
+  assert.match(dm.body, /Enviado en simulación/);
+  assert.equal(outbound(dm.body).at(-1), 'Aquí tienes el recurso: https://example.org/robotics\n¿A qué te dedicas?');
+  const before = (await request()).body;
+  const unknown = await request('/simulate', { kind: 'comment', id: 'c5', videoId: 'v', text: 'robotic-labs' });
+  assert.equal(unknown.status, 200);
+  assert.match(unknown.body, /Ignorado: no coincide con la campaña/);
+  assert.equal((await request()).body, before);
+  for (const [path, fields] of [
+    ['/configure', { ...campaign, keywordVariants: Array.from({ length: 51 }, (_, i) => `alias${i}`).join('\n'), resource: 'changed' }],
+    ['/simulate', { kind: 'comment', id: 'c6', videoId: 'v', text: 'robotics-labs', keywordVariants: 'unexpected' }],
+  ]) {
+    const rejected = await request(path, fields);
+    assert.equal(rejected.status, 400);
+    assert.match(rejected.body, /Solicitud inválida/);
+    assert.equal((await request()).body, before);
+  }
+  const retry = await request('/simulate', { kind: 'comment', id: 'c6', videoId: 'v', text: 'robotics-labs' });
+  assert.equal(retry.status, 200);
+  assert.equal(outbound(retry.body).length, 6);
+});
+
 test('S1-S3 editor offers optional campaign and DM context fields with safe placeholders, not an active campaign', async t => {
   const request = await local(t);
   const home = await request();
@@ -299,7 +340,7 @@ test('S2 world map portals link to real on-page territories with responsive, red
   const nav = home.body.match(/<nav aria-label="Mapa del mundo Aleph">(.*?)<\/nav>/s)?.[1];
   assert.ok(nav, 'world map landmark');
   const targets = [...nav.matchAll(/<a href="#([a-z-]+)"/g)].map(match => match[1]);
-  assert.deepEqual(targets, ['manana', 'campana', 'probar', 'salidas', 'prospectos', 'integraciones']);
+  assert.deepEqual(targets, ['voz', 'manana', 'campana', 'probar', 'salidas', 'prospectos', 'integraciones']);
   for (const id of targets) assert.match(home.body, new RegExp(`<section[^>]* id="${id}"`), id);
   assert.doesNotMatch(nav, /<button|<form/);
   assert.match(home.body, /<svg class="terrain"[^>]*aria-hidden="true"/);
@@ -320,9 +361,47 @@ test('S2 world map portals link to real on-page territories with responsive, red
   assert.match(home.body, /@media\s*\(prefers-reduced-motion:\s*reduce\)\{[^@]*animation:none/);
   assert.match(home.body, /@keyframes /);
   assert.match(home.body, /:focus-visible\{outline:/);
-  assert.doesNotMatch(home.body, /https?:\/\/[^"'\s]*\.(png|jpe?g|webp|svg|woff2?)|@import|<script|<img/);
+  assert.doesNotMatch(home.body, /https?:\/\/[^"'\s]*\.(png|jpe?g|webp|svg|woff2?)|@import|<img/);
+  assert.match(home.body, /<script type="module" src="\/world-scene.mjs"><\/script>/);
   const configured = await request('/configure', { videoId: 'v1', keyword: 'Security', resource: 'guide' });
   assert.match(configured.body, /<section[^>]* id="prospectos"[^>]*>(?:(?!<\/section>).)*No hay conversaciones reales/s);
+});
+
+test('S2/S4/S7 central portal opens the agent room without using devices or claiming active voice', async t => {
+  const request = await local(t);
+  const page = await request();
+  assert.equal(page.status, 200);
+  assert.match(page.body, /<canvas id="world-canvas"[^>]*aria-hidden="true"/);
+  assert.match(page.body, /<a href="#voz"/);
+  const room = page.body.match(/<section[^>]* id="voz"[^>]*>(.*?)<\/section>/s)?.[1];
+  assert.ok(room);
+  assert.match(room, /<canvas id="room-canvas"[^>]*aria-hidden="true"/);
+  assert.match(room, /Micrófono no conectado/);
+  assert.match(room, /<button[^>]*disabled[^>]*>.*?Hablar/s);
+  assert.doesNotMatch(room, /Escuchando|Respondiendo/);
+  for (const path of ['/world-scene.mjs', '/assets/three.module.js', '/assets/three.core.js']) {
+    const asset = await request(path);
+    assert.equal(asset.status, 200, path);
+    assert.match(asset.body, /THREE|WebGLRenderer|three\.js|class Vector3/i);
+    const forbidden = await request(path, undefined, { host: 'evil.example' });
+    assert.equal(forbidden.status, 403);
+    assert.match(forbidden.body, /Acceso prohibido/);
+    assert.doesNotMatch(forbidden.body, /class WebGLRenderer/);
+  }
+  assert.equal((await request('/assets/unknown.js')).status, 404);
+  assert.equal((await request('/world-scene.mjs', { keywordVariants: 'x' })).status, 404);
+});
+
+test('S5/S6 focused fields have breathing room and variants enhance to chips without losing the form value', async t => {
+  const request = await local(t);
+  const configured = await request('/configure', { videoId: 'v', keyword: 'robotics-labs', keywordVariants: 'robotic-lab\nrobotcs-labs', resource: 'guide' });
+  assert.equal(configured.status, 200);
+  assert.match(configured.body, /label\{[^}]*gap:\.8rem/);
+  assert.match(configured.body, /id="variant-chips"/);
+  assert.match(configured.body, /name="keywordVariants"[^>]*>robotic-lab\nrobotcs-labs<\/textarea>/);
+  const asset = await request('/variant-chips.mjs');
+  assert.equal(asset.status, 200);
+  assert.match(asset.body, /textContent/);
 });
 
 test('S4 Aleph morning entry is visibly unavailable and every source shows an honest empty state', async t => {
