@@ -29,7 +29,7 @@ rem Keep the app console open; closing it stops the local simulation.
 start "Aleph AI local" /D "%ROOT%" cmd /k "node src\start.mjs"
 if errorlevel 1 goto :fail
 
-rem Open the browser only after this version's world responds.
+rem Open the browser only after this Three.js room build responds.
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "$ready=$false; for($i=0;$i -lt 30;$i++){try{$r=Invoke-WebRequest 'http://127.0.0.1:3000/' -UseBasicParsing -TimeoutSec 1; if($r.StatusCode -eq 200 -and $r.Content -match 'aleph-build-three-room-v1'){$ready=$true;break}}catch{}; Start-Sleep -Milliseconds 250}; if(-not $ready){exit 1}"
 if errorlevel 1 (
   echo ERROR: Aleph AI did not start on http://127.0.0.1:3000/.
