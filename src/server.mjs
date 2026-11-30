@@ -6,6 +6,7 @@ import { renderConsole } from './console-view.mjs';
 const MAX_BODY = 8192;
 const CLIENT_MODULES = new Map([
   ['/world-scene.mjs', new URL('./world-scene.mjs', import.meta.url)],
+  ['/portal-transition.mjs', new URL('./portal-transition.mjs', import.meta.url)],
   ['/variant-chips.mjs', new URL('./variant-chips.mjs', import.meta.url)],
   ['/assets/three.module.js', new URL('../node_modules/three/build/three.module.js', import.meta.url)],
   ['/assets/three.core.js', new URL('../node_modules/three/build/three.core.js', import.meta.url)],

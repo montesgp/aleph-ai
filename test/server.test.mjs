@@ -392,6 +392,39 @@ test('S2/S4/S7 central portal opens the agent room without using devices or clai
   assert.equal((await request('/world-scene.mjs', { keywordVariants: 'x' })).status, 404);
 });
 
+test('S1 world and room expose a reversible accessible portal without removing the no-JS links', async t => {
+  const request = await local(t);
+  const page = await request();
+  assert.equal(page.status, 200);
+  assert.match(page.body, /<a href="#voz"/);
+  assert.match(page.body, /<a class="room-back" href="#mapa">Volver al mundo<\/a>/);
+  assert.match(page.body, /\.portal-enabled\.room-active \.room-back\{position:fixed/);
+  assert.match(page.body, /<section class="room" id="voz"/);
+  assert.match(page.body, /<span class="room-fallback" aria-hidden="true"/);
+  assert.doesNotMatch(page.body, /<html[^>]*class="portal-enabled"/);
+  assert.match(page.body, /<div id="portal-transition"[^>]*aria-hidden="true"/);
+  assert.match(page.body, /<script type="module" src="\/portal-transition\.mjs"><\/script>/);
+  assert.match(page.body, /@media \(prefers-reduced-motion:reduce\)\{/);
+  const asset = await request('/portal-transition.mjs');
+  assert.equal(asset.status, 200);
+  assert.match(asset.body, /popstate/);
+  assert.equal((await request('/portal-transition.mjs', undefined, { host: 'evil.example' })).status, 403);
+});
+
+test('S2/S4 Aleph room accepts an unsent draft without form, microphone or fabricated response', async t => {
+  const request = await local(t);
+  const page = await request();
+  assert.equal(page.status, 200);
+  const room = page.body.match(/<section[^>]* id="voz"[^>]*>(.*?)<\/section>/s)?.[1];
+  assert.ok(room);
+  assert.match(room, /<label for="room-draft">Escribe tu consulta<\/label>/);
+  assert.match(room, /<textarea id="room-draft"[^>]*aria-describedby="room-draft-note"[^>]*><\/textarea>/);
+  assert.match(room, /<button type="button" disabled>Enviar consulta · sin conexión<\/button>/);
+  assert.match(room, /id="room-draft-note">[^<]*no se envía ni se guarda/);
+  assert.doesNotMatch(room, /<form|name="|getUserMedia|Escuchando|Respondiendo/);
+  assert.equal((page.body.match(/<form /g) || []).length, 2);
+});
+
 test('S5/S6 focused fields have breathing room and variants enhance to chips without losing the form value', async t => {
   const request = await local(t);
   const configured = await request('/configure', { videoId: 'v', keyword: 'robotics-labs', keywordVariants: 'robotic-lab\nrobotcs-labs', resource: 'guide' });
