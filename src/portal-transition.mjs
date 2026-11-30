@@ -9,6 +9,7 @@ if (world && room && entry && back && overlay) {
   const root = document.documentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let inRoom = location.hash === '#voz';
+  let lastHash = location.hash;
   let busy = false;
   let timer;
 
@@ -20,8 +21,13 @@ if (world && room && entry && back && overlay) {
     inRoom = next;
     root.classList.toggle('room-active', next);
     if (next || location.hash === '#mapa') scrollTo(0, 0);
-    if (!next && location.hash !== '#mapa') document.getElementById(location.hash.slice(1))?.scrollIntoView();
-    if (focus) (next ? room.querySelector('#voz-title') : entry).focus({ preventScroll: true });
+    const destination = !next && location.hash !== '#mapa' ? document.getElementById(location.hash.slice(1)) : null;
+    destination?.scrollIntoView();
+    if (!focus) return;
+    if (destination) {
+      const heading = destination.querySelector('h2');
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+    } else (next ? room.querySelector('#voz-title') : entry).focus({ preventScroll: true });
   }
 
   function clearTransition() {
@@ -63,12 +69,17 @@ if (world && room && entry && back && overlay) {
     event.preventDefault();
     if (busy) return;
     history.pushState(null, '', next ? '#voz' : '#mapa');
+    lastHash = location.hash;
     travel(next, origin);
   }
 
   entry.addEventListener('click', event => navigate(event, true, entry));
   back.addEventListener('click', event => navigate(event, false, back));
-  const syncLocation = () => travel(location.hash === '#voz', location.hash === '#voz' ? entry : back);
+  const syncLocation = () => {
+    if (location.hash === lastHash) return; // popstate and hashchange can describe the same traversal.
+    lastHash = location.hash;
+    travel(location.hash === '#voz', location.hash === '#voz' ? entry : back);
+  };
   addEventListener('popstate', syncLocation);
   addEventListener('hashchange', syncLocation);
 }
