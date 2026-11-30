@@ -4,12 +4,13 @@ const editor = document.getElementById('variant-chips');
 const input = document.getElementById('variant-input');
 const list = document.getElementById('variant-list');
 const note = document.getElementById('variant-note');
-if (raw && editor && input && list && note) {
+const label = document.getElementById('variants-label');
+if (raw && editor && input && list && note && label) {
   const variants = raw.value.split(/\r?\n/u).map(value => value.trim()).filter(Boolean);
   function sync() {
     raw.value = variants.join('\n');
     list.replaceChildren();
-    for (const value of variants) {
+    for (const [index, value] of variants.entries()) {
       const chip = document.createElement('span');
       chip.className = 'variant-chip';
       const text = document.createElement('span');
@@ -20,7 +21,7 @@ if (raw && editor && input && list && note) {
       remove.setAttribute('aria-label', `Quitar variante ${value}`);
       remove.textContent = '×';
       remove.addEventListener('click', () => {
-        variants.splice(variants.indexOf(value), 1);
+        variants.splice(index, 1);
         sync();
         input.focus();
       });
@@ -29,7 +30,7 @@ if (raw && editor && input && list && note) {
     }
   }
   function add(text) {
-    const proposed = text.split(/[,\r\n]+/u).map(value => value.trim()).filter(Boolean);
+    const proposed = text.split(/\r?\n/u).map(value => value.trim()).filter(Boolean);
     if (!proposed.length) { input.value = ''; return true; }
     const next = [...variants];
     for (const value of proposed) {
@@ -41,20 +42,21 @@ if (raw && editor && input && list && note) {
       return false;
     }
     variants.splice(0, variants.length, ...next);
-    note.textContent = 'Introduce una variante y pulsa Intro o coma. Quita una con ×.';
+    note.textContent = 'Introduce una variante y pulsa Intro. Quita una con ×.';
     input.value = '';
     sync();
     return true;
   }
   input.addEventListener('keydown', event => {
-    if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); add(input.value); }
+    if (event.key === 'Enter') { event.preventDefault(); add(input.value); }
     else if (event.key === 'Backspace' && !input.value && variants.length) {
+      event.preventDefault();
       input.value = variants.pop(); sync();
     }
   });
   input.addEventListener('paste', event => {
     const text = event.clipboardData?.getData('text') ?? '';
-    if (/[\r\n,]/u.test(text)) { event.preventDefault(); add(text); }
+    if (/[\r\n]/u.test(text)) { event.preventDefault(); add(text); }
   });
   input.addEventListener('blur', () => { if (input.value.trim()) add(input.value); });
   raw.form?.addEventListener('submit', event => {
@@ -63,4 +65,5 @@ if (raw && editor && input && list && note) {
   sync();
   raw.hidden = true;
   editor.hidden = false;
+  label.htmlFor = input.id;
 }

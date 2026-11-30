@@ -398,10 +398,15 @@ test('S5/S6 focused fields have breathing room and variants enhance to chips wit
   assert.equal(configured.status, 200);
   assert.match(configured.body, /label\{[^}]*gap:\.8rem/);
   assert.match(configured.body, /id="variant-chips"/);
+  assert.match(configured.body, /<label id="variants-label" for="variant-raw"/);
   assert.match(configured.body, /name="keywordVariants"[^>]*>robotic-lab\nrobotcs-labs<\/textarea>/);
+  const comma = await request('/configure', { videoId: 'v', keyword: 'robotics-labs', keywordVariants: 'with,comma', resource: 'guide' });
+  assert.equal(comma.status, 200);
+  assert.match(comma.body, /name="keywordVariants"[^>]*>with,comma<\/textarea>/);
   const asset = await request('/variant-chips.mjs');
   assert.equal(asset.status, 200);
   assert.match(asset.body, /textContent/);
+  assert.match(asset.body, /label\.htmlFor = input\.id/);
 });
 
 test('S4 Aleph morning entry is visibly unavailable and every source shows an honest empty state', async t => {
