@@ -51,5 +51,11 @@ export function createMetaConnector({ accessToken, accountId, apiVersion, fetchI
       if (!identifier(recipientId) || typeof text !== 'string' || !text.trim()) throw new TypeError('Invalid Meta event');
       return send(`${accountId}/messages`, { recipient: { id: recipientId }, message: { text } });
     },
+    async sendPrivateReply({ commentId, text } = {}) {
+      if (!identifier(commentId) || typeof text !== 'string' || !text.trim() || Buffer.byteLength(text, 'utf8') > 1000) throw new TypeError('Invalid Meta event');
+      const result = await send(`${accountId}/messages`, { recipient: { comment_id: commentId }, message: { text } });
+      if (!identifier(result?.recipient_id) || !identifier(result?.message_id)) throw new Error('Meta request failed');
+      return result;
+    },
   };
 }

@@ -36,6 +36,27 @@ test('official reply and sender-addressed DM use authorization header and exact 
   ]);
 });
 
+test('S2 comment-triggered private reply uses the comment ID, not an ordinary DM recipient', async () => {
+  const calls = [];
+  const connector = createMetaConnector({ ...config, fetchImpl: async (url, options) => {
+    calls.push({ url, method: options.method, headers: options.headers, body: JSON.parse(options.body) });
+    return { ok: true, json: async () => ({ recipient_id: 'igsid-1', message_id: 'mid-1' }) };
+  } });
+  assert.deepEqual(await connector.sendPrivateReply({ commentId: 'comment-1', text: 'Aquí tienes el recurso: https://example.org/' }), { recipient_id: 'igsid-1', message_id: 'mid-1' });
+  assert.deepEqual(calls, [{ url: 'https://graph.instagram.com/v24.0/178900/messages', method: 'POST', headers: { Authorization: 'Bearer private-token', 'Content-Type': 'application/json' }, body: { recipient: { comment_id: 'comment-1' }, message: { text: 'Aquí tienes el recurso: https://example.org/' } } }]);
+});
+
+test('S2 private reply rejects invalid/oversized input and never treats an empty acknowledgement as delivered', async () => {
+  let calls = 0;
+  const connector = createMetaConnector({ ...config, fetchImpl: async () => { calls++; return { ok: true, json: async () => ({}) }; } });
+  for (const input of [{ commentId: '../escape', text: 'x' }, { commentId: 'c', text: ' ' }, { commentId: 'c', text: 'é'.repeat(501) }]) {
+    await assert.rejects(connector.sendPrivateReply(input), TypeError);
+  }
+  assert.equal(calls, 0);
+  await assert.rejects(connector.sendPrivateReply({ commentId: 'c', text: 'é'.repeat(500) }), error => error.message === 'Meta request failed');
+  assert.equal(calls, 1);
+});
+
 test('invalid configuration and event input fail before any send', async () => {
   let calls = 0;
   const fetchImpl = async () => { calls++; throw new Error('unexpected'); };
