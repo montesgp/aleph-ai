@@ -56,6 +56,13 @@ export function createServer() {
         (request.method === 'POST' && request.headers.origin !== undefined && request.headers.origin !== `http://${localHost}`)) {
       return send(403, 'Acceso prohibido');
     }
+    if (request.method === 'GET' && request.url === '/favicon.svg') {
+      try {
+        const icon = await readFile(new URL('./favicon.svg', import.meta.url));
+        response.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+        return response.end(icon);
+      } catch { return send(503, 'El ícono de Aleph no está disponible.'); }
+    }
     if (request.method === 'GET' && CLIENT_MODULES.has(request.url)) {
       try {
         const source = await readFile(CLIENT_MODULES.get(request.url));

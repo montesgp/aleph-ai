@@ -8,6 +8,8 @@ const overlay = document.getElementById('portal-transition');
 if (world && room && entry && back && overlay) {
   const root = document.documentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const CLOSE_MS = 680;
+  const OPEN_MS = 760;
   let inRoom = location.hash === '#voz';
   let lastHash = location.hash;
   let busy = false;
@@ -60,8 +62,8 @@ if (world && room && entry && back && overlay) {
       showRoom(next, true);
       root.classList.remove('portal-travel-in', 'portal-travel-out');
       overlay.classList.replace('is-closing', 'is-opening');
-      timer = setTimeout(clearTransition, 620);
-    }, 520);
+      timer = setTimeout(clearTransition, OPEN_MS);
+    }, CLOSE_MS);
   }
 
   function navigate(event, next, origin) {

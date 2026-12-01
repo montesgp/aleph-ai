@@ -425,6 +425,62 @@ test('S2/S4 Aleph room accepts an unsent draft without form, microphone or fabri
   assert.equal((page.body.match(/<form /g) || []).length, 2);
 });
 
+test('S2 portal closes and reopens slowly enough to perceive, while reduced motion still skips it', async t => {
+  const request = await local(t);
+  const page = await request();
+  assert.equal(page.status, 200);
+  assert.match(page.body, /is-closing \.portal-vortex\{animation:portal-close \.68s/);
+  assert.match(page.body, /is-opening \.portal-vortex\{animation:portal-open \.76s/);
+  const script = await request('/portal-transition.mjs');
+  assert.equal(script.status, 200);
+  assert.match(script.body, /CLOSE_MS = 680/);
+  assert.match(script.body, /OPEN_MS = 760/);
+  assert.match(script.body, /reduced\.matches/);
+});
+
+test('S4 the world tells visitors how to rotate its core without turning HTML portals into canvas-only controls', async t => {
+  const request = await local(t);
+  const page = await request();
+  assert.equal(page.status, 200);
+  const world = page.body.match(/<header class="world" id="mapa">(.*?)<\/header>/s)?.[1];
+  assert.ok(world);
+  assert.match(world, /id="world-spin-hint"[^>]*>Arrastra el núcleo para girarlo/);
+  assert.match(world, /<a href="#voz"/);
+  assert.match(world, /<nav aria-label="Mapa del mundo Aleph"/);
+  const scene = await request('/world-scene.mjs');
+  assert.equal(scene.status, 200);
+  assert.match(scene.body, /pointerdown/);
+  assert.match(scene.body, /pointermove/);
+});
+
+test('S5/S7 the Aleph room uses an original 3D humanoid without claiming it listens or replies', async t => {
+  const request = await local(t);
+  const page = await request();
+  assert.equal(page.status, 200);
+  const room = page.body.match(/<section[^>]* id="voz"[^>]*>(.*?)<\/section>/s)?.[1];
+  assert.ok(room);
+  assert.match(room, /<canvas id="room-canvas"/);
+  assert.match(room, /Micrófono no conectado/);
+  assert.match(room, /<button type="button" disabled>Enviar consulta/);
+  const source = await request('/world-scene.mjs');
+  assert.equal(source.status, 200);
+  assert.match(source.body, /function createHumanoid\(/);
+  assert.match(source.body, /new THREE\.CapsuleGeometry/);
+  assert.doesNotMatch(source.body, /getUserMedia|SpeechRecognition|speechSynthesis/);
+});
+
+test('S5 an Aleph favicon is a guarded, legible local SVG', async t => {
+  const request = await local(t);
+  const home = await request();
+  assert.match(home.body, /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg">/);
+  const icon = await request('/favicon.svg');
+  assert.equal(icon.status, 200);
+  assert.match(icon.body, /<svg[^>]*viewBox="0 0 64 64"/);
+  assert.match(icon.body, /<path[^>]*fill="#eef8ff"/i);
+  assert.equal((await request('/favicon.svg', undefined, { host: 'evil.example' })).status, 403);
+  assert.equal((await request('/assets/favicon.svg')).status, 404);
+});
+
 test('S5/S6 focused fields have breathing room and variants enhance to chips without losing the form value', async t => {
   const request = await local(t);
   const configured = await request('/configure', { videoId: 'v', keyword: 'robotics-labs', keywordVariants: 'robotic-lab\nrobotcs-labs', resource: 'guide' });
