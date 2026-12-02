@@ -16,13 +16,14 @@ export function verifySignature(rawBody, header, appSecret) {
   return timingSafeEqual(digest, Buffer.from(header.slice(7), 'hex'));
 }
 
-export function createMetaConnector({ accessToken, accountId, apiVersion, fetchImpl = globalThis.fetch } = {}) {
-  if (!secret(accessToken) || !identifier(accountId) || typeof apiVersion !== 'string' || !/^v[1-9][0-9]*\.[0-9]+$/.test(apiVersion) || typeof fetchImpl !== 'function') throw new TypeError('Invalid Meta configuration');
+export function createMetaConnector({ accessToken, accountId, apiVersion, loginMethod = 'instagram', fetchImpl = globalThis.fetch } = {}) {
+  if (!secret(accessToken) || !identifier(accountId) || typeof apiVersion !== 'string' || !/^v[1-9][0-9]*\.[0-9]+$/.test(apiVersion) || !['instagram', 'unified'].includes(loginMethod) || typeof fetchImpl !== 'function') throw new TypeError('Invalid Meta configuration');
+  const graphHost = loginMethod === 'unified' ? 'graph.facebook.com' : 'graph.instagram.com';
 
   async function send(path, body) {
     let response;
     try {
-      response = await fetchImpl(`https://graph.instagram.com/${apiVersion}/${path}`, {
+      response = await fetchImpl(`https://${graphHost}/${apiVersion}/${path}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

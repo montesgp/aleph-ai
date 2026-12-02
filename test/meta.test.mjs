@@ -36,6 +36,24 @@ test('official reply and sender-addressed DM use authorization header and exact 
   ]);
 });
 
+test('S1/S2 Unified login routes private, public and ordinary messages through graph.facebook.com', async () => {
+  const calls = [];
+  const connector = createMetaConnector({ ...config, loginMethod: 'unified', fetchImpl: async (url, options) => {
+    const body = JSON.parse(options.body);
+    calls.push({ url, method: options.method, headers: options.headers, body });
+    return { ok: true, json: async () => body.recipient?.comment_id
+      ? { recipient_id: 'igsid-1', message_id: 'mid-1' } : { id: 'remote-id' } };
+  } });
+  assert.deepEqual(await connector.sendPrivateReply({ commentId: 'comment-1', text: 'Resource' }), { recipient_id: 'igsid-1', message_id: 'mid-1' });
+  assert.deepEqual(await connector.sendCommentReply({ commentId: 'comment-1', text: 'Te envié por privado.' }), { id: 'remote-id' });
+  assert.deepEqual(await connector.sendDirectMessage({ recipientId: 'igsid-1', text: 'Hello' }), { id: 'remote-id' });
+  assert.deepEqual(calls, [
+    { url: 'https://graph.facebook.com/v24.0/178900/messages', method: 'POST', headers: { Authorization: 'Bearer private-token', 'Content-Type': 'application/json' }, body: { recipient: { comment_id: 'comment-1' }, message: { text: 'Resource' } } },
+    { url: 'https://graph.facebook.com/v24.0/comment-1/replies', method: 'POST', headers: { Authorization: 'Bearer private-token', 'Content-Type': 'application/json' }, body: { message: 'Te envié por privado.' } },
+    { url: 'https://graph.facebook.com/v24.0/178900/messages', method: 'POST', headers: { Authorization: 'Bearer private-token', 'Content-Type': 'application/json' }, body: { recipient: { id: 'igsid-1' }, message: { text: 'Hello' } } },
+  ]);
+});
+
 test('S2 comment-triggered private reply uses the comment ID, not an ordinary DM recipient', async () => {
   const calls = [];
   const connector = createMetaConnector({ ...config, fetchImpl: async (url, options) => {
@@ -60,7 +78,7 @@ test('S2 private reply rejects invalid/oversized input and never treats an empty
 test('invalid configuration and event input fail before any send', async () => {
   let calls = 0;
   const fetchImpl = async () => { calls++; throw new Error('unexpected'); };
-  for (const bad of [{ accessToken: '' }, { accountId: '../escape' }, { apiVersion: 'latest' }, { fetchImpl: null }]) assert.throws(() => createMetaConnector({ ...config, fetchImpl, ...bad }), TypeError);
+  for (const bad of [{ accessToken: '' }, { accountId: '../escape' }, { apiVersion: 'latest' }, { loginMethod: 'custom' }, { fetchImpl: null }]) assert.throws(() => createMetaConnector({ ...config, fetchImpl, ...bad }), TypeError);
   const connector = createMetaConnector({ ...config, fetchImpl });
   for (const input of [{ commentId: '../escape', text: 'x' }, { commentId: 'ok', text: ' ' }]) await assert.rejects(connector.sendCommentReply(input), TypeError);
   for (const input of [{ recipientId: '', text: 'x' }, { messageId: 'event-id', text: 'x' }, { recipientId: 'ok', text: '' }]) await assert.rejects(connector.sendDirectMessage(input), TypeError);
