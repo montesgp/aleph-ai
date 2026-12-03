@@ -9,7 +9,7 @@ The private `aleph-personal-pilot` project exists in the `sortea-clients` Hobby 
 | Railway workspace | `sortea-clients` (`e98f4d7e-3784-467e-ba85-7a09662287ca`) | Project list; MotoGarage and Sortea staging remain separate projects. |
 | Aleph project | `aleph-personal-pilot` (`4c87393e-1d3d-429f-87c9-353af1635cdf`) | Created with `isPublic: false` and PR deploys disabled. The MCP readback does not expose project visibility. |
 | Aleph environment | `staging` (`cada1fd0-97cd-4291-b239-5cc8b384fbe3`) | Railway `describe-environment`: zero services, volumes, buckets or shared variables; no staged changes. |
-| Source | Local `feature/railway-isolated-pilot`, based on unpushed `feature/instagram-private-replies` | No branch push, repository-linked deployment, or production source connection has been authorized. |
+| Source | `feature/railway-isolated-pilot`, based on the offline `feature/instagram-private-replies` commits | Only this feature branch is authorized for public GitHub publication and a health-only Railway staging deployment; no production source or Meta activation is authorized. |
 
 These IDs identify **infrastructure**, not an Instagram account. Keep Meta account routing based on a verified numerical provider ID, never the mutable handle. This project shares workspace billing and potentially workspace administrators with the two Sortea projects; a separate project does not prove access isolation.
 
