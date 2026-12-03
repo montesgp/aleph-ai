@@ -15,7 +15,7 @@ These IDs identify **infrastructure**, not an Instagram account. Keep Meta accou
 
 ## Shared-workspace cost guard
 
-The owner's Nov 9–Dec 9 snapshot showed US$8.52 usage, US$5 included use, US$15 available credit, an estimated US$0 invoice, and a US$25 Compute usage limit. These are historical figures, **not** budget headroom for a new service. Railway's [cost-control documentation](https://docs.railway.com/pricing/cost-control) says a *workspace* Compute hard limit takes **all workloads offline** at the limit, potentially including MotoGarage production. The screenshot does not establish whether US$25 is a hard stop or a soft alert; credit does not prove safety from a usage limit. Do not start billable Aleph services or adjust the existing limit until the owner chooses an isolated workspace or explicitly accepts a verified shared failure domain.
+The owner's Nov 9–Dec 9 snapshot showed US$8.52 usage, US$5 included use, US$15 available credit, an estimated US$0 invoice, and a US$25 Compute usage limit. These are historical figures, **not** budget headroom for a new service. Railway's [cost-control documentation](https://docs.railway.com/pricing/cost-control) says a *workspace* Compute hard limit takes **all workloads offline** at the limit, potentially including MotoGarage production. The screenshot does not establish whether US$25 is a hard stop or a soft alert; credit does not prove safety from a usage limit. The owner accepted this shared risk for testing and will monitor usage. Do not change the existing limit or touch MotoGarage.
 
 ## Safe deployment boundary
 
